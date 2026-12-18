@@ -8,7 +8,9 @@ An MCP host (Pi, Claude, Codex, or this script) is just a process that:
   3. Closes stdin so the stateless server exits cleanly.
 
 Run:
-  python3 examples/01_call_from_python.py
+  uv run python examples/01_call_from_python.py
+  # or with a classic venv / pip install -r requirements.txt:
+  .venv/bin/python examples/01_call_from_python.py
 """
 
 import json
@@ -71,8 +73,15 @@ class SimpleMCPClient:
 def main():
     mcp = SimpleMCPClient([sys.executable, str(SERVER)])
     try:
-        # 1. MCP Handshake
-        init = mcp.request("initialize", {"protocolVersion": "2024-11-05"})
+        # 1. MCP Handshake (spec-compliant initialize + notifications/initialized)
+        init = mcp.request(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "example-01-python", "version": "0.1.0"},
+            },
+        )
         mcp.send_notification("notifications/initialized")
         print("Connected to:", init["result"]["serverInfo"])
 

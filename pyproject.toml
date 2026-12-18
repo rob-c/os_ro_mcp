@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "os-ro-mcp"
+version = "0.2.0"
+description = "Read-only OpenSearch MCP server built with opensearch-py, Pydantic v2, orjson, and the official MCP SDK."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.9,<2",
+    "opensearch-py>=2.8,<4",
+    "orjson>=3.10,<4",
+    "pydantic>=2.10,<3",
+    "pydantic-settings>=2.7,<3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+os-ro-mcp = "server:main"
+
+[tool.setuptools]
+py-modules = ["opensearch_client", "server"]
+
+[tool.pytest.ini_options]
+testpaths = ["test_mcp.py"]

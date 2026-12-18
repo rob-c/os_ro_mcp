@@ -1,0 +1,9 @@
+# Runtime dependencies (kept in sync with pyproject.toml)
+mcp>=1.9,<2
+opensearch-py>=2.8,<4
+orjson>=3.10,<4
+pydantic>=2.10,<3
+pydantic-settings>=2.7,<3
+
+# Test runner (so `pytest` works immediately after `pip install -r requirements.txt`)
+pytest>=8.0

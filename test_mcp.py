@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
 """
-Tests for os-ro-mcp:
-  - Offline unit tests (JSON sanitizer, index sanitizer, 3x retry logic, stdio MCP protocol)
-  - Optional --live integration tests against the OpenSearch cluster in .env
+Tests for os-ro-mcp (pytest + optional live OpenSearch integration checks):
+  - Pydantic settings & SecretStr password masking
+  - orjson serializer & query/index sanitizers
+  - opensearch-py client configuration (retries, TLS, serializer) & aggregation logic
+  - End-to-end stdio MCP protocol test against FastMCP (`server.py`)
 
 Usage:
-  python3 test_mcp.py          # offline tests only
-  python3 test_mcp.py --live   # offline tests + live cluster MCP tool checks
+  uv run pytest                 # offline unit + stdio protocol tests
+  uv run python test_mcp.py --live  # offline tests + live cluster MCP checks
 """
 
-import io
-import json
-import os
-import subprocess
+from __future__ import annotations
+
 import sys
-import unittest
-import urllib.error
 from pathlib import Path
 from unittest import mock
 
+import anyio
+import orjson
+import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from opensearchpy import SerializationError
+from pydantic import SecretStr, ValidationError
+
 from opensearch_client import (
+    RETRYABLE_HTTP_CODES,
     OpenSearchClient,
+    OpenSearchSettings,
+    OrjsonSerializer,
     sanitize_index_name,
     sanitize_query_json,
 )
@@ -28,253 +37,283 @@ from opensearch_client import (
 SERVER_PATH = Path(__file__).resolve().parent / "server.py"
 
 
-class TestSanitizers(unittest.TestCase):
-    def test_valid_query_and_size_cap(self):
-        q = sanitize_query_json({"size": 99999, "query": {"match_all": {}}}, max_size=50)
-        self.assertEqual(q["size"], 50)
-
-    def test_strips_control_characters(self):
-        q = sanitize_query_json('{"query": {"term": {"host": "abc\\u0000def\\u0007"}}}')
-        self.assertEqual(q["query"]["term"]["host"], "abcdef")
-
-    def test_blocks_painless_script(self):
-        with self.assertRaises(ValueError):
-            sanitize_query_json({"query": {"script": {"script": "doc['x'].value > 1"}}})
-
-    def test_blocks_delete_by_query(self):
-        with self.assertRaises(ValueError):
-            sanitize_query_json({"delete_by_query": {"match_all": {}}})
-
-    def test_blocks_deep_nesting(self):
-        nested = {}
-        cur = nested
-        for _ in range(25):
-            cur["a"] = {}
-            cur = cur["a"]
-        with self.assertRaises(ValueError):
-            sanitize_query_json(nested, max_depth=20)
-
-    def test_rejects_invalid_json_string(self):
-        with self.assertRaises(ValueError):
-            sanitize_query_json("{not valid json")
-
-    def test_index_name_sanitization(self):
-        self.assertEqual(sanitize_index_name("rucio_dids-os-*"), "rucio_dids-os-*")
-        self.assertEqual(sanitize_index_name("*,-.*"), "*,-.*")
-        for bad in ("", "../_cluster", "foo/bar", "idx?pretty=true", "idx with spaces"):
-            with self.assertRaises(ValueError):
-                sanitize_index_name(bad)
+# ---------------------------------------------------------------------------
+# Settings & SecretStr protection
+# ---------------------------------------------------------------------------
 
 
-class TestRetryLogic(unittest.TestCase):
-    def _make_client(self):
-        return OpenSearchClient(
-            cluster="https://example.invalid",
-            user="u",
-            password="p",
-            max_retries=3,
-        )
-
-    def test_retries_transient_503_and_succeeds_on_third_attempt(self):
-        client = self._make_client()
-
-        class FakeResp:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *args):
-                return False
-
-            def read(self):
-                return b'{"ok": true}'
-
-        err_503 = urllib.error.HTTPError(
-            "https://example.invalid/_test", 503, "Unavailable", {}, io.BytesIO(b"busy")
-        )
-        calls = {"n": 0}
-
-        def fake_urlopen(req, timeout=30):
-            calls["n"] += 1
-            if calls["n"] < 3:
-                raise err_503
-            return FakeResp()
-
-        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), mock.patch("time.sleep"):
-            res = client.request("GET", "/_test")
-
-        self.assertEqual(res, {"ok": True})
-        self.assertEqual(calls["n"], 3)
-
-    def test_does_not_retry_403_forbidden(self):
-        client = self._make_client()
-        err_403 = urllib.error.HTTPError(
-            "https://example.invalid/_test", 403, "Forbidden", {}, io.BytesIO(b"denied")
-        )
-        calls = {"n": 0}
-
-        def fake_urlopen(req, timeout=30):
-            calls["n"] += 1
-            raise err_403
-
-        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), mock.patch("time.sleep"):
-            with self.assertRaises(RuntimeError):
-                client.request("GET", "/_test")
-
-        self.assertEqual(calls["n"], 1)
-
-    def test_gives_up_after_3_network_errors(self):
-        client = self._make_client()
-        calls = {"n": 0}
-
-        def fake_urlopen(req, timeout=30):
-            calls["n"] += 1
-            raise urllib.error.URLError("connection reset")
-
-        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), mock.patch("time.sleep"):
-            with self.assertRaises(RuntimeError):
-                client.request("GET", "/_test")
-
-        self.assertEqual(calls["n"], 3)
-
-
-def run_mcp_session(messages, env_overrides=None):
-    """Spawn server.py over stdio, send JSON-RPC messages, and return parsed responses."""
-    payload = "\n".join(json.dumps(m) for m in messages) + "\n"
-    env = dict(os.environ)
-    if env_overrides:
-        env.update(env_overrides)
-    proc = subprocess.run(
-        [sys.executable, str(SERVER_PATH)],
-        input=payload,
-        text=True,
-        capture_output=True,
-        timeout=60,
-        check=True,
-        env=env,
+def test_settings_masks_password_in_repr():
+    settings = OpenSearchSettings(
+        _env_file=None,
+        os_cluster="https://example.invalid",
+        os_user="readonly_user",
+        os_pass=SecretStr("super-secret-value"),
     )
-    return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    assert "super-secret-value" not in repr(settings)
+    assert "super-secret-value" not in str(settings)
+    assert settings.os_pass.get_secret_value() == "super-secret-value"
 
 
-# Dummy credentials for offline stdio tests (used in CI where no .env exists).
-OFFLINE_TEST_ENV = {
-    "OS_CLUSTER": "https://example.invalid",
-    "OS_USER": "your_readonly_user",
-    "OS_PASS": "your_password",
-}
-
-
-class TestStdioMCP(unittest.TestCase):
-    def test_handshake_and_tools_list(self):
-        responses = run_mcp_session([
-            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
-            {"jsonrpc": "2.0", "method": "notifications/initialized"},
-            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
-                "name": "query_opensearch",
-                "arguments": {"index": "dune_services", "query_json": {"script_fields": {"x": {}}}},
-            }},
-        ], env_overrides=OFFLINE_TEST_ENV)
-        self.assertEqual(len(responses), 3)  # notification receives no response
-        init_result = responses[0]["result"]
-        self.assertEqual(init_result["serverInfo"]["name"], "os-ro-mcp")
-        self.assertEqual(init_result["protocolVersion"], "2024-11-05")
-        self.assertTrue(init_result.get("instructions"))
-
-        tools = responses[1]["result"]["tools"]
-        tool_names = [t["name"] for t in tools]
-        self.assertEqual(
-            tool_names,
-            [
-                "summarize_indices",
-                "list_dashboards_and_visualizations",
-                "summarize_ingestion",
-                "query_opensearch",
-            ],
+def test_settings_rejects_invalid_url_and_empty_password():
+    with pytest.raises(ValidationError):
+        OpenSearchSettings(
+            _env_file=None,
+            os_cluster="not-a-url",
+            os_user="u",
+            os_pass=SecretStr("p"),
         )
-        # Ensure schemas avoid union types (breaks Codex/OpenAI strict validators)
-        # and advertise read-only annotations for all tools.
-        for tool in tools:
-            self.assertTrue(tool.get("annotations", {}).get("readOnlyHint"))
-            for prop_name, prop_schema in tool["inputSchema"].get("properties", {}).items():
-                self.assertIsInstance(
-                    prop_schema.get("type"),
-                    str,
-                    f"{tool['name']}.{prop_name} must use a single JSON Schema type string",
+    with pytest.raises(ValidationError):
+        OpenSearchSettings(
+            _env_file=None,
+            os_cluster="https://example.invalid",
+            os_user="u",
+            os_pass=SecretStr(""),
+        )
+
+
+# ---------------------------------------------------------------------------
+# orjson serializer & sanitizers
+# ---------------------------------------------------------------------------
+
+
+def test_orjson_serializer_round_trip_and_errors():
+    ser = OrjsonSerializer()
+    encoded = ser.dumps({"size": 0, "query": {"match_all": {}}})
+    assert isinstance(encoded, str)
+    assert ser.loads(encoded) == {"size": 0, "query": {"match_all": {}}}
+    with pytest.raises(SerializationError):
+        ser.loads("{bad json")
+
+
+def test_sanitize_query_json_size_cap_and_control_chars():
+    q = sanitize_query_json({"size": 99999, "query": {"match_all": {}}}, max_size=50)
+    assert q["size"] == 50
+
+    cleaned = sanitize_query_json('{"query": {"term": {"host": "abc\\u0000def\\u0007"}}}')
+    assert cleaned["query"]["term"]["host"] == "abcdef"
+
+
+@pytest.mark.parametrize(
+    "bad_query",
+    [
+        {"query": {"script": {"script": "doc['x'].value > 1"}}},
+        {"delete_by_query": {"match_all": {}}},
+        {"script_fields": {"x": {}}},
+        "{not valid json",
+        "[1, 2, 3]",
+    ],
+)
+def test_sanitize_query_json_rejects_unsafe_or_invalid(bad_query):
+    with pytest.raises(ValueError):
+        sanitize_query_json(bad_query)
+
+
+def test_sanitize_query_json_blocks_deep_nesting():
+    nested: dict = {}
+    cur = nested
+    for _ in range(25):
+        cur["a"] = {}
+        cur = cur["a"]
+    with pytest.raises(ValueError, match="max nesting depth"):
+        sanitize_query_json(nested, max_depth=20)
+
+
+def test_sanitize_index_name():
+    assert sanitize_index_name("rucio_dids-os-*") == "rucio_dids-os-*"
+    assert sanitize_index_name("*,-.*") == "*,-.*"
+    for bad in ("", "../_cluster", "foo/bar", "idx?pretty=true", "idx with spaces"):
+        with pytest.raises(ValueError):
+            sanitize_index_name(bad)
+
+
+# ---------------------------------------------------------------------------
+# opensearch-py client wiring & Pydantic response parsing
+# ---------------------------------------------------------------------------
+
+
+def test_opensearch_client_configures_retries_tls_and_orjson():
+    settings = OpenSearchSettings(
+        _env_file=None,
+        os_cluster="https://example.invalid/",
+        os_user="ro_user",
+        os_pass=SecretStr("ro_pass"),
+    )
+    with mock.patch("opensearch_client.OpenSearch") as mock_os:
+        OpenSearchClient(settings=settings, timeout=45, max_retries=3)
+
+    mock_os.assert_called_once()
+    kwargs = mock_os.call_args.kwargs
+    assert kwargs["hosts"] == ["https://example.invalid"]
+    assert kwargs["http_auth"] == ("ro_user", "ro_pass")
+    assert kwargs["use_ssl"] is True
+    assert kwargs["verify_certs"] is True
+    assert kwargs["timeout"] == 45
+    assert kwargs["max_retries"] == 3
+    assert kwargs["retry_on_timeout"] is True
+    assert kwargs["retry_on_status"] == RETRYABLE_HTTP_CODES
+    assert isinstance(kwargs["serializer"], OrjsonSerializer)
+
+
+def test_summarize_indices_and_ingestion_with_mocked_opensearch_py():
+    fake_os = mock.MagicMock()
+    fake_os.indices.resolve_index.return_value = {
+        "indices": [
+            {"name": "rucio_dids-os-2026.12.17", "aliases": []},
+            {"name": "rucio_dids-os-2026.12.18", "aliases": []},
+            {"name": ".kibana_1", "aliases": []},
+        ]
+    }
+    fake_os.indices.stats.return_value = {
+        "indices": {
+            "rucio_dids-os-2026.12.17": {
+                "primaries": {"docs": {"count": 100}, "store": {"size_in_bytes": 1000}},
+                "total": {"store": {"size_in_bytes": 2000}},
+            },
+            "rucio_dids-os-2026.12.18": {
+                "primaries": {"docs": {"count": 200}, "store": {"size_in_bytes": 4000}},
+                "total": {"store": {"size_in_bytes": 8000}},
+            },
+        }
+    }
+    fake_os.search.return_value = {
+        "took": 12,
+        "aggregations": {
+            "by_index": {
+                "buckets": [
+                    {
+                        "key": "rucio_dids-os-2026.12.18",
+                        "doc_count": 50,
+                        "field_sum": {"value": 2048.0},
+                    }
+                ]
+            }
+        },
+    }
+
+    settings = OpenSearchSettings(
+        _env_file=None,
+        os_cluster="https://example.invalid",
+        os_user="ro_user",
+        os_pass=SecretStr("ro_pass"),
+    )
+    client = OpenSearchClient(settings=settings, client=fake_os)
+
+    summary = client.summarize_indices()
+    assert summary["accessible_index_count"] == 2
+    assert summary["family_count"] == 1
+    assert summary["totals"]["docs"] == 300
+    assert summary["totals"]["primary_bytes"] == 5000
+
+    ing = client.summarize_ingestion(start="now-24h", end="now", sum_field="bytes")
+    assert ing["totals"]["docs_ingested"] == 50
+    assert ing["totals"]["estimated_primary_bytes"] == 1000
+    assert ing["totals"]["sum_bytes"] == 2048.0
+    assert ing["totals"]["sum_bytes_human"] == "2.00 KB"
+
+
+# ---------------------------------------------------------------------------
+# End-to-end stdio MCP protocol test (official MCP ClientSession + FastMCP)
+# ---------------------------------------------------------------------------
+
+
+def test_stdio_mcp_handshake_schemas_and_sanitizer():
+    async def _run():
+        params = StdioServerParameters(command=sys.executable, args=[str(SERVER_PATH)])
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                init_result = await session.initialize()
+                tools_result = await session.list_tools()
+                bad_call = await session.call_tool(
+                    "query_opensearch",
+                    {
+                        "index": "dune_services",
+                        "query_json": '{"script_fields": {"x": {}}}',
+                    },
                 )
+                return init_result, tools_result, bad_call
 
-        # Sanitizer should block script_fields before any network call is attempted!
-        self.assertTrue(responses[2]["result"]["isError"])
-        self.assertIn("Blocked query key", responses[2]["result"]["content"][0]["text"])
+    init_result, tools_result, bad_call = anyio.run(_run)
 
-    def test_protocol_version_negotiation_and_json_string_query(self):
-        responses = run_mcp_session([
-            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2099-01-01"}},
-            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "query_opensearch",
-                "arguments": {
-                    "index": "dune_services",
-                    "query_json": '{"delete_by_query": {"match_all": {}}}',
-                },
-            }},
-        ], env_overrides=OFFLINE_TEST_ENV)
-        self.assertEqual(responses[0]["result"]["protocolVersion"], "2025-03-26")
-        self.assertTrue(responses[1]["result"]["isError"])
-        self.assertIn("Blocked query key", responses[1]["result"]["content"][0]["text"])
+    assert init_result.serverInfo.name == "os-ro-mcp"
+    assert init_result.instructions
+
+    tools = tools_result.tools
+    assert [t.name for t in tools] == [
+        "summarize_indices",
+        "list_dashboards_and_visualizations",
+        "summarize_ingestion",
+        "query_opensearch",
+    ]
+
+    # Verify cross-client compatibility: single primitive types (no union arrays / anyOf)
+    # and read-only annotations on every tool.
+    for tool in tools:
+        assert tool.annotations is not None
+        assert tool.annotations.readOnlyHint is True
+        for prop_name, prop_schema in tool.inputSchema.get("properties", {}).items():
+            assert isinstance(
+                prop_schema.get("type"), str
+            ), f"{tool.name}.{prop_name} must use a single JSON Schema type string"
+            assert "anyOf" not in prop_schema
+
+    # Sanitizer must block script_fields before touching OpenSearch or requiring .env!
+    assert bad_call.isError is True
+    assert "Blocked query key" in bad_call.content[0].text
 
 
-def run_live_checks():
+def run_live_checks() -> None:
     """Exercise all 4 MCP tools end-to-end against the real OpenSearch cluster in .env."""
     print("\n--- Running LIVE stdio MCP checks ---")
-    responses = run_mcp_session([
-        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
-        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-            "name": "summarize_indices",
-            "arguments": {},
-        }},
-        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
-            "name": "list_dashboards_and_visualizations",
-            "arguments": {"tenant": "dune", "object_type": "dashboard"},
-        }},
-        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
-            "name": "summarize_ingestion",
-            "arguments": {"start": "now-24h", "end": "now"},
-        }},
-        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
-            "name": "query_opensearch",
-            "arguments": {
-                "index": "dune_services",
-                "query_json": {"size": 1, "query": {"match_all": {}}},
-            },
-        }},
-    ])
 
-    by_id = {r["id"]: r["result"] for r in responses}
+    async def _run_live():
+        params = StdioServerParameters(command=sys.executable, args=[str(SERVER_PATH)])
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                r_idx = await session.call_tool("summarize_indices", {})
+                r_dash = await session.call_tool(
+                    "list_dashboards_and_visualizations",
+                    {"tenant": "dune", "object_type": "dashboard"},
+                )
+                r_ing = await session.call_tool(
+                    "summarize_ingestion", {"start": "now-24h", "end": "now"}
+                )
+                r_search = await session.call_tool(
+                    "query_opensearch",
+                    {
+                        "index": "dune_services",
+                        "query_json": '{"size": 1, "query": {"match_all": {}}}',
+                    },
+                )
+                return r_idx, r_dash, r_ing, r_search
 
-    assert not by_id[2]["isError"], by_id[2]["content"][0]["text"]
-    idx_summary = json.loads(by_id[2]["content"][0]["text"])
+    r_idx, r_dash, r_ing, r_search = anyio.run(_run_live)
+
+    assert not r_idx.isError, r_idx.content[0].text
+    idx_summary = orjson.loads(r_idx.content[0].text)
     print(
         f"[OK] summarize_indices: {idx_summary['accessible_index_count']} indices in "
         f"{idx_summary['family_count']} families, total primary size = "
         f"{idx_summary['totals']['primary_size']}"
     )
 
-    assert not by_id[3]["isError"], by_id[3]["content"][0]["text"]
-    dash = json.loads(by_id[3]["content"][0]["text"])
+    assert not r_dash.isError, r_dash.content[0].text
+    dash = orjson.loads(r_dash.content[0].text)
     print(
         f"[OK] list_dashboards_and_visualizations (dune dashboards): "
         f"{dash['total_matching']} matching, counts_by_tenant={dash['counts_by_tenant']}"
     )
 
-    assert not by_id[4]["isError"], by_id[4]["content"][0]["text"]
-    ing = json.loads(by_id[4]["content"][0]["text"])
+    assert not r_ing.isError, r_ing.content[0].text
+    ing = orjson.loads(r_ing.content[0].text)
     print(
         f"[OK] summarize_ingestion (last 24h): {ing['totals']['docs_ingested']:,} docs, "
         f"est. primary size = {ing['totals']['estimated_primary_size']} "
         f"({len(ing['by_family'])} active families)"
     )
 
-    assert not by_id[5]["isError"], by_id[5]["content"][0]["text"]
-    search_res = json.loads(by_id[5]["content"][0]["text"])
+    assert not r_search.isError, r_search.content[0].text
+    search_res = orjson.loads(r_search.content[0].text)
     print(
         f"[OK] query_opensearch (dune_services): returned {len(search_res['hits']['hits'])} hit(s)"
     )
@@ -282,10 +321,8 @@ def run_live_checks():
 
 if __name__ == "__main__":
     live = "--live" in sys.argv
-    argv = [a for a in sys.argv if a != "--live"]
-    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
-    if not result.wasSuccessful():
-        sys.exit(1)
+    exit_code = pytest.main([__file__, "-v"])
+    if exit_code != 0:
+        sys.exit(exit_code)
     if live:
         run_live_checks()

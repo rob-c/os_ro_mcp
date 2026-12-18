@@ -12,13 +12,15 @@ The entire tool-use loop is ~40 lines of glue:
 
 Usage:
   # Simulated LLM turn (no API key needed; still makes real MCP calls to OpenSearch):
-  python3 examples/03_call_from_llm_agent.py --demo
+  uv run python examples/03_call_from_llm_agent.py --demo
+  # or with a classic venv / pip install -r requirements.txt:
+  .venv/bin/python examples/03_call_from_llm_agent.py --demo
 
   # Live LLM via OpenAI or any OpenAI-compatible server (Ollama, vLLM, LiteLLM):
-  OPENAI_API_KEY=sk-... python3 examples/03_call_from_llm_agent.py \
+  OPENAI_API_KEY=sk-... uv run python examples/03_call_from_llm_agent.py \
     "How much data was ingested in the last 24hr for DUNE?"
   OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_API_KEY=ollama OPENAI_MODEL=llama3.1 \
-    python3 examples/03_call_from_llm_agent.py "Summarize the DUNE data in OS"
+    uv run python examples/03_call_from_llm_agent.py "Summarize the DUNE data in OS"
 """
 
 import importlib.util
@@ -130,7 +132,14 @@ def run_agent(prompt, demo=False):
     mcp = SimpleMCPClient([sys.executable, str(SERVER)])
     try:
         # Step 1: Connect to MCP server and fetch tool schemas dynamically
-        mcp.request("initialize", {"protocolVersion": "2024-11-05"})
+        mcp.request(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "example-03-agent", "version": "0.1.0"},
+            },
+        )
         mcp.send_notification("notifications/initialized")
         mcp_tools = mcp.request("tools/list")["result"]["tools"]
         llm_tools = mcp_tools_to_openai_tools(mcp_tools)

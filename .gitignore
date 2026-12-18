@@ -15,7 +15,9 @@
 *~
 \#*\#
 
-# Python bytecode & caches
+# Python virtualenvs, bytecode & caches
+.venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
