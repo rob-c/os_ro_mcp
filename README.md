@@ -154,7 +154,7 @@ Your OpenSearch credentials belong **only** in a local `.env` file in the root o
 > 2. [`.githooks/pre-commit`](.githooks/pre-commit) blocks staging any `.env` file or non-placeholder `OS_PASS` / API key locally.
 > 3. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) re-runs the same secret check automatically on every GitHub push and pull request.
 >
-> *(`.env` is loaded automatically by `pydantic-settings` relative to `opensearch_client.py`, no matter which directory your AI tool launches it from. Environment variables passed in your client config take precedence over `.env`, and `SecretStr` ensures `OS_PASS` is masked in logs and tracebacks.)*
+> *(`.env` is loaded automatically by `pydantic-settings` relative to the repo root via `opensearch_client/config.py`, no matter which directory your AI tool launches it from. Environment variables passed in your client config take precedence over `.env`, and `SecretStr` ensures `OS_PASS` is masked in logs and tracebacks.)*
 
 <details>
 <summary><strong>Oops — what if someone accidentally committed or pushed <code>.env</code>?</strong></summary>
@@ -698,7 +698,7 @@ There is **no HTTP server, no listening TCP port, and no background daemon**. Wh
                │ Python method calls         │ orjson JSON text
                ▼                             │
 ┌──────────────────────────────────────────────────────────┐
-│  opensearch_client.py                                    │
+│  opensearch_client/  (config, sanitize, models, queries) │
 │  (`opensearch-py` + `pydantic-settings` + `orjson`)      │
 └──────────────┬─────────────────────────────▲─────────────┘
                │ HTTPS + Basic Auth + 3x retry│ Compact JSON
@@ -740,20 +740,20 @@ A very common first reaction is: *"Why not just give the AI a shell script or te
 A classic trap when moving from scientific scripts to production tools is writing 300 lines of custom HTTP, `.env`, JSON, and protocol code by hand. Here is how each layer in this repository delegates to the right standard library instead:
 
 1. **Delegate OpenSearch transport to `opensearch-py` (don't hand-roll `urllib` + `time.sleep`)**
-   In [`opensearch_client.py`](opensearch_client.py), `OpenSearch(...)` handles HTTPS/TLS certificate verification, HTTP connection pooling, Basic Auth, URL encoding, and retries (`max_retries=3`, `retry_on_timeout=True`, `retry_on_status=(429, 500, 502, 503, 504)`) while failing immediately on permanent `400`/`401`/`403`/`404` errors. When an OpenSearch plugin endpoint has no typed helper (like Anomaly Detection in `list_anomaly_detectors()`), `client.transport.perform_request(...)` gives you raw REST access while still reusing that exact same TLS, auth, `orjson`, and retry stack.
+   In [`opensearch_client/__init__.py`](opensearch_client/__init__.py), `OpenSearch(...)` handles HTTPS/TLS certificate verification, HTTP connection pooling, Basic Auth, URL encoding, and retries (`max_retries=3`, `retry_on_timeout=True`, `retry_on_status=(429, 500, 502, 503, 504)`) while failing immediately on permanent `400`/`401`/`403`/`404` errors. When an OpenSearch plugin endpoint has no typed helper (like Anomaly Detection in [`opensearch_client/plugins.py`](opensearch_client/plugins.py)), `client.transport.perform_request(...)` gives you raw REST access while still reusing that exact same TLS, auth, `orjson`, and retry stack.
 
 2. **Delegate `.env` loading and secret masking to `pydantic-settings` + `SecretStr`**
-   `OpenSearchSettings(BaseSettings)` validates that `OS_CLUSTER` is a real HTTP/HTTPS URL (`AnyHttpUrl`), reads `.env` relative to `Path(__file__).resolve().parent` (so `cwd` never breaks desktop apps), lets OS env vars override `.env`, and wraps `OS_PASS` in `SecretStr` so printing or logging the config displays `**********` instead of leaking your password.
+   In [`opensearch_client/config.py`](opensearch_client/config.py), `OpenSearchSettings(BaseSettings)` validates that `OS_CLUSTER` is a real HTTP/HTTPS URL (`AnyHttpUrl`), reads `.env` relative to the repo root (`Path(__file__).resolve().parent.parent`, so `cwd` never breaks desktop apps), lets OS env vars override `.env`, and wraps `OS_PASS` in `SecretStr` so printing or logging the config displays `**********` instead of leaking your password.
 
 3. **Delegate JSON parsing/validation to `orjson` + Pydantic v2**
-   - `OrjsonSerializer` plugs Rust-backed `orjson` directly into `opensearch-py` for fast, strict RFC 8259 JSON parsing/serialization.
-   - Typed Pydantic response models (`_ResolveIndexResponse`, `_IndexStatsResponse`, `_IngestionSearchResponse`, `_SavedObjectsResponse`) replace brittle nested `.get("a", {}).get("b", {}).get("c", 0)` chains while safely ignoring extra OpenSearch fields (`extra="ignore"`).
+   - `OrjsonSerializer` ([`opensearch_client/config.py`](opensearch_client/config.py)) plugs Rust-backed `orjson` directly into `opensearch-py` for fast, strict RFC 8259 JSON parsing/serialization.
+   - Typed Pydantic response models in [`opensearch_client/models.py`](opensearch_client/models.py) (`ResolveIndexResponse`, `IndexStatsResponse`, `IngestionSearchResponse`, `SavedObjectsResponse`) replace brittle nested `.get("a", {}).get("b", {}).get("c", 0)` chains while safely ignoring extra OpenSearch fields (`extra="ignore"`).
 
 4. **Delegate MCP protocol framing to the official `mcp` SDK (`FastMCP`)**
    [`server.py`](server.py) is ~140 lines of pure declarative `@mcp.tool(...)` functions. `FastMCP` handles JSON-RPC 2.0 framing, protocol negotiation, argument validation, `ToolAnnotations(readOnlyHint=True)`, and `initialize` instructions automatically — and lets you switch from `stdio` to `streamable-http` in one line if you ever need a remote server.
 
 5. **Still write domain-specific security guards where libraries can't know your policy**
-   Libraries handle transport and parsing, *not* your cluster's read-only policy. So we keep two focused, well-tested domain guards in [`opensearch_client.py`](opensearch_client.py):
+   Libraries handle transport and parsing, *not* your cluster's read-only policy. So we keep two focused, well-tested domain guards in [`opensearch_client/sanitize.py`](opensearch_client/sanitize.py):
    - `sanitize_index_name()` blocks path traversal (`../_cluster`) and query-string injection (`idx?pretty=true`).
    - `sanitize_query_json()` parses with `orjson`, strips control characters, blocks Painless `script`/`delete_by_query`, limits nesting depth, and clamps `size`.
 
@@ -775,7 +775,7 @@ Try these 3 short exercises (~10 minutes total) to solidify how production MCP s
    Run `bash examples/02_call_from_cli.sh` to see raw JSON-RPC over stdio, then run `uv run python examples/03_call_from_llm_agent.py --demo` (or `.venv/bin/python examples/03_call_from_llm_agent.py --demo`) to watch the 4-step tool-calling loop that Claude/Codex/Pi execute behind the scenes.
 
 2. **Expose another MCP tool in 5 lines of code (5 min):**
-   `OpenSearchClient.get_auth_info()` **already exists** in [`opensearch_client.py`](opensearch_client.py) (it calls `/_plugins/_security/authinfo` to show your roles and tenants).
+   `OpenSearchClient.get_auth_info()` **already exists** in [`opensearch_client/plugins.py`](opensearch_client/plugins.py) (it calls `/_plugins/_security/authinfo` to show your roles and tenants).
    - Add a `@mcp.tool(annotations=READ_ONLY_ANNOTATIONS)` function `get_auth_info() -> str:` in [`server.py`](server.py) that returns `_to_json_text(get_client().get_auth_info())`.
    - Notice you don't have to write any JSON Schema by hand — `FastMCP` + Pydantic generate it for you!
    - Update the expected tool list in [`test_mcp.py`](test_mcp.py) and run `uv run pytest` (or `.venv/bin/pytest`).
@@ -829,7 +829,14 @@ os_ro_mcp/
 ├── uv.lock                                 # Reproducible dependency lockfile for `uv sync`
 ├── requirements.txt                        # Same dependencies for classic `venv` / `conda` + `pip`
 ├── server.py                               # Official MCP SDK (FastMCP) stdio server
-├── opensearch_client.py                    # opensearch-py client + pydantic-settings + orjson + sanitizers
+├── opensearch_client/                      # Read-only OpenSearch client split into small modules
+│   ├── __init__.py                         # OpenSearchClient facade (TLS, auth, orjson, 3x retries)
+│   ├── config.py                           # pydantic-settings (.env + SecretStr) & OrjsonSerializer
+│   ├── sanitize.py                         # Query DSL & index-name sanitizers + formatting helpers
+│   ├── models.py                           # Pydantic v2 OpenSearch response schemas
+│   ├── indices.py                          # Accessible index resolution, stats, and family summaries
+│   ├── ingestion.py                        # Time-window ingestion aggregation & sanitized _search
+│   └── plugins.py                          # Security authinfo, .kibana* dashboards, Anomaly Detection
 ├── test_mcp.py                             # pytest unit/stdio suite + optional --live cluster checks
 ├── examples/
 │   ├── _mcp_stdio.py                       # Shared stdio JSON-RPC helper for the Python examples

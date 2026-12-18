@@ -25,7 +25,8 @@ dev = [
 os-ro-mcp = "server:main"
 
 [tool.setuptools]
-py-modules = ["opensearch_client", "server"]
+py-modules = ["server"]
+packages = ["opensearch_client"]
 
 [tool.pytest.ini_options]
 testpaths = ["test_mcp.py"]
