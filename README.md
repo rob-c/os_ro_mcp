@@ -248,7 +248,7 @@ ln -s /ABSOLUTE/PATH/TO/os_ro_mcp/.agents/skills/opensearch-dune ~/.claude/skill
 
 #### Verify it works
 
-Start `claude` and run `/mcp` — you should see `opensearch-ro` listed as **connected** with 4 tools.
+Start `claude` and run `/mcp` — you should see `opensearch-ro` listed as **connected** with 5 tools.
 
 </details>
 
@@ -292,7 +292,7 @@ args = ["/ABSOLUTE/PATH/TO/os_ro_mcp/server.py"]
 
 #### Verify it works
 
-Run `codex mcp list` in your terminal, or start `codex` and type `/mcp`. You should see `opensearch-ro` enabled with 4 tools.
+Run `codex mcp list` in your terminal, or start `codex` and type `/mcp`. You should see `opensearch-ro` enabled with 5 tools.
 
 *(Codex automatically reads `.agents/skills/opensearch-dune/SKILL.md` when run inside this repo.)*
 
@@ -372,7 +372,7 @@ Start `pi` and ask: *"What OpenSearch MCP tools do you have?"*
 
 #### Verify it works
 
-Start `gemini` and run `/mcp`. You should see `opensearch-ro` with 4 tools listed.
+Start `gemini` and run `/mcp`. You should see `opensearch-ro` with 5 tools listed.
 
 </details>
 
@@ -486,7 +486,7 @@ Closing the window is **not** enough on macOS! Press **`Cmd + Q`** (macOS) or ri
 
 #### 4. Verify it works
 
-Start a new chat and click the **Search and tools** / sliders icon below the message box — you should see **`opensearch-ro`** enabled with its 4 tools.
+Start a new chat and click the **Search and tools** / sliders icon below the message box — you should see **`opensearch-ro`** enabled with its 5 tools.
 
 </details>
 
@@ -526,7 +526,7 @@ Add to `.vscode/mcp.json` (workspace) or run **`MCP: Open User Configuration`** 
 #### Verify it works
 
 1. Run **`MCP: List Servers`** from the Command Palette -> confirm `opensearch-ro` is running (click **Start** if stopped).
-2. Open Copilot Chat, switch mode to **Agent**, and click the **Tools** (wrench) icon to verify the 4 OpenSearch tools are checked.
+2. Open Copilot Chat, switch mode to **Agent**, and click the **Tools** (wrench) icon to verify the 5 OpenSearch tools are checked.
 
 </details>
 
@@ -561,7 +561,7 @@ Open **Cursor Settings** (`Cmd/Ctrl + Shift + J`) -> **Tools & Integrations** ->
 
 #### Verify it works
 
-Return to **Cursor Settings -> Tools & Integrations** — `opensearch-ro` should show a **green dot** and `4 tools enabled`.
+Return to **Cursor Settings -> Tools & Integrations** — `opensearch-ro` should show a **green dot** and `5 tools enabled`.
 
 </details>
 
@@ -594,7 +594,7 @@ Open **Windsurf Settings** -> **Cascade** -> **MCP Servers** -> **View raw confi
 }
 ```
 
-Click **Refresh** in the MCP panel to load the 4 tools.
+Click **Refresh** in the MCP panel to load the 5 tools.
 
 </details>
 
@@ -630,6 +630,7 @@ Once connected, paste any of these into your AI tool to confirm end-to-end acces
 - *"Summarize the data in OpenSearch — what index families do I have access to and how large are they?"*
 - *"How much data was ingested in the last 24 hours?"*
 - *"List all dashboards and visualizations I can access."*
+- *"List all OpenSearch Anomaly Detection detectors I can access."*
 - *"How much data was ingested into Rucio indices between `2026-12-17T00:00:00Z` and `2026-12-18T00:00:00Z`?"*
 
 ---
@@ -739,7 +740,7 @@ A very common first reaction is: *"Why not just give the AI a shell script or te
 A classic trap when moving from scientific scripts to production tools is writing 300 lines of custom HTTP, `.env`, JSON, and protocol code by hand. Here is how each layer in this repository delegates to the right standard library instead:
 
 1. **Delegate OpenSearch transport to `opensearch-py` (don't hand-roll `urllib` + `time.sleep`)**
-   In [`opensearch_client.py`](opensearch_client.py), `OpenSearch(...)` handles HTTPS/TLS certificate verification, HTTP connection pooling, Basic Auth, URL encoding, and retries (`max_retries=3`, `retry_on_timeout=True`, `retry_on_status=(429, 500, 502, 503, 504)`) while failing immediately on permanent `400`/`401`/`403`/`404` errors.
+   In [`opensearch_client.py`](opensearch_client.py), `OpenSearch(...)` handles HTTPS/TLS certificate verification, HTTP connection pooling, Basic Auth, URL encoding, and retries (`max_retries=3`, `retry_on_timeout=True`, `retry_on_status=(429, 500, 502, 503, 504)`) while failing immediately on permanent `400`/`401`/`403`/`404` errors. When an OpenSearch plugin endpoint has no typed helper (like Anomaly Detection in `list_anomaly_detectors()`), `client.transport.perform_request(...)` gives you raw REST access while still reusing that exact same TLS, auth, `orjson`, and retry stack.
 
 2. **Delegate `.env` loading and secret masking to `pydantic-settings` + `SecretStr`**
    `OpenSearchSettings(BaseSettings)` validates that `OS_CLUSTER` is a real HTTP/HTTPS URL (`AnyHttpUrl`), reads `.env` relative to `Path(__file__).resolve().parent` (so `cwd` never breaks desktop apps), lets OS env vars override `.env`, and wraps `OS_PASS` in `SecretStr` so printing or logging the config displays `**********` instead of leaking your password.
@@ -773,7 +774,7 @@ Try these 3 short exercises (~10 minutes total) to solidify how production MCP s
 1. **Talk to the server without any AI (2 min):**
    Run `bash examples/02_call_from_cli.sh` to see raw JSON-RPC over stdio, then run `uv run python examples/03_call_from_llm_agent.py --demo` (or `.venv/bin/python examples/03_call_from_llm_agent.py --demo`) to watch the 4-step tool-calling loop that Claude/Codex/Pi execute behind the scenes.
 
-2. **Expose a 5th MCP tool in 5 lines of code (5 min):**
+2. **Expose another MCP tool in 5 lines of code (5 min):**
    `OpenSearchClient.get_auth_info()` **already exists** in [`opensearch_client.py`](opensearch_client.py) (it calls `/_plugins/_security/authinfo` to show your roles and tenants).
    - Add a `@mcp.tool(annotations=READ_ONLY_ANNOTATIONS)` function `get_auth_info() -> str:` in [`server.py`](server.py) that returns `_to_json_text(get_client().get_auth_info())`.
    - Notice you don't have to write any JSON Schema by hand — `FastMCP` + Pydantic generate it for you!
@@ -793,6 +794,7 @@ Try these 3 short exercises (~10 minutes total) to solidify how production MCP s
 | `summarize_indices` | Yes | Lists accessible indices grouped by logical family with doc counts and primary/total sizes. |
 | `list_dashboards_and_visualizations` | Yes | Lists IDs, types, titles, and tenants of accessible dashboards and visualizations. |
 | `summarize_ingestion` | Yes | Summarizes docs & estimated storage ingested over a time range (`start`, `end`, optional `index_pattern` / `sum_field`). |
+| `list_anomaly_detectors` | Yes | Lists Anomaly Detection detectors via `client.transport.perform_request(...)` — a minimal example of calling a plugin REST endpoint not wrapped by `opensearch-py`. |
 | `query_opensearch` | Yes | Runs a read-only, JSON-sanitized `_search` query against an accessible index pattern. |
 
 ## Three Ways to Call This MCP (Educational Examples)

@@ -211,6 +211,45 @@ def test_summarize_indices_and_ingestion_with_mocked_opensearch_py():
     assert ing["totals"]["sum_bytes_human"] == "2.00 KB"
 
 
+def test_list_anomaly_detectors_uses_raw_transport():
+    fake_os = mock.MagicMock()
+    fake_os.transport.perform_request.return_value = {
+        "hits": {
+            "total": {"value": 1},
+            "hits": [
+                {
+                    "_id": "det-1",
+                    "_source": {
+                        "name": "dune-ingest-rate",
+                        "description": "Watch ingestd spikes",
+                        "indices": ["ingestd-logs-*"],
+                        "time_field": "@timestamp",
+                        "last_update_time": 1700000000000,
+                    },
+                }
+            ],
+        }
+    }
+    settings = OpenSearchSettings(
+        _env_file=None,
+        os_cluster="https://example.invalid",
+        os_user="ro_user",
+        os_pass=SecretStr("ro_pass"),
+    )
+    client = OpenSearchClient(settings=settings, client=fake_os)
+
+    result = client.list_anomaly_detectors(limit=25)
+    fake_os.transport.perform_request.assert_called_once_with(
+        "POST",
+        "/_plugins/_anomaly_detection/detectors/_search",
+        body={"size": 25, "query": {"match_all": {}}},
+    )
+    assert result["total"] == 1
+    assert result["detectors"][0]["id"] == "det-1"
+    assert result["detectors"][0]["name"] == "dune-ingest-rate"
+    assert result["detectors"][0]["indices"] == ["ingestd-logs-*"]
+
+
 # ---------------------------------------------------------------------------
 # End-to-end stdio MCP protocol test (official MCP ClientSession + FastMCP)
 # ---------------------------------------------------------------------------
@@ -242,6 +281,7 @@ def test_stdio_mcp_handshake_schemas_and_sanitizer():
         "summarize_indices",
         "list_dashboards_and_visualizations",
         "summarize_ingestion",
+        "list_anomaly_detectors",
         "query_opensearch",
     ]
 
@@ -262,7 +302,7 @@ def test_stdio_mcp_handshake_schemas_and_sanitizer():
 
 
 def run_live_checks() -> None:
-    """Exercise all 4 MCP tools end-to-end against the real OpenSearch cluster in .env."""
+    """Exercise core MCP tools end-to-end against the real OpenSearch cluster in .env."""
     print("\n--- Running LIVE stdio MCP checks ---")
 
     async def _run_live():

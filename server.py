@@ -31,7 +31,8 @@ from opensearch_client import (
 SERVER_INSTRUCTIONS = (
     "Read-only OpenSearch MCP server. Use summarize_indices for cluster/family "
     "storage overviews, summarize_ingestion for time-range ingestion volume, "
-    "list_dashboards_and_visualizations for saved dashboards/visualizations, and "
+    "list_dashboards_and_visualizations for saved dashboards/visualizations, "
+    "list_anomaly_detectors for Anomaly Detection detectors, and "
     "query_opensearch for custom read-only _search queries (prefer size=0 with aggs)."
 )
 
@@ -146,6 +147,20 @@ def summarize_ingestion(
         time_field=time_field,
         sum_field=sum_field or None,
     )
+    return _to_json_text(result)
+
+
+@mcp.tool(annotations=READ_ONLY_ANNOTATIONS)
+def list_anomaly_detectors(
+    limit: int = Field(
+        default=100,
+        ge=1,
+        le=500,
+        description="Max anomaly detectors to return (default 100, max 500).",
+    ),
+) -> str:
+    """List OpenSearch Anomaly Detection detectors via a direct plugin REST call (not wrapped by opensearch-py)."""
+    result = get_client().list_anomaly_detectors(limit=limit)
     return _to_json_text(result)
 
 

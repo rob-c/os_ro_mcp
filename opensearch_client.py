@@ -659,6 +659,51 @@ class OpenSearchClient:
             "by_index": by_index[:30],
         }
 
+    def list_anomaly_detectors(self, limit: int = 100) -> dict[str, Any]:
+        """
+        List configured OpenSearch Anomaly Detection detectors (read-only).
+
+        Learning example of calling OpenSearch directly when `opensearch-py` has no
+        typed helper for a plugin endpoint: `client.transport.perform_request(...)`
+        sends the raw REST call while still reusing TLS, Basic Auth, `orjson`, and
+        automatic 3x retries.
+        """
+        capped_limit = max(1, min(int(limit), 500))
+        query_body = sanitize_query_json(
+            {"size": capped_limit, "query": {"match_all": {}}},
+            max_size=500,
+        )
+        raw = self.client.transport.perform_request(
+            "POST",
+            "/_plugins/_anomaly_detection/detectors/_search",
+            body=query_body,
+        )
+
+        hits_block = raw.get("hits", {})
+        total_raw = hits_block.get("total", 0)
+        total = total_raw.get("value", 0) if isinstance(total_raw, dict) else int(total_raw)
+
+        detectors = []
+        for hit in hits_block.get("hits", []):
+            src = hit.get("_source", {})
+            detectors.append(
+                {
+                    "id": hit.get("_id"),
+                    "name": src.get("name", "(unnamed)"),
+                    "description": src.get("description", ""),
+                    "indices": src.get("indices", []),
+                    "time_field": src.get("time_field"),
+                    "last_update_time": src.get("last_update_time"),
+                }
+            )
+
+        return {
+            "user": self.user,
+            "total": total,
+            "returned": len(detectors),
+            "detectors": detectors,
+        }
+
     def search(self, index: str, query_json: str | dict[str, Any]) -> dict[str, Any]:
         """Run a read-only, sanitized `_search` query against an accessible index pattern."""
         safe_index = sanitize_index_name(index)

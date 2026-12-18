@@ -1,6 +1,6 @@
 ---
 name: opensearch-dune
-description: Query and summarize DUNE data, indices, storage sizes, ingestion volume over time ranges, and dashboards/visualizations in OpenSearch via the stateless opensearch-ro MCP server. Use whenever the user asks about DUNE data in OS/OpenSearch, index sizes, recent ingestion volume (e.g. last 24h), or accessible dashboards and visualizations.
+description: Query and summarize DUNE data, indices, storage sizes, ingestion volume over time ranges, Anomaly Detection detectors, and dashboards/visualizations in OpenSearch via the stateless opensearch-ro MCP server. Use whenever the user asks about DUNE data in OS/OpenSearch, index sizes, recent ingestion volume (e.g. last 24h), anomaly detectors, or accessible dashboards and visualizations.
 ---
 
 # OpenSearch DUNE Data Skill
@@ -32,8 +32,11 @@ Call `list_dashboards_and_visualizations(...)`:
 - Omit `tenant` for counts across every accessible tenant, or pass `tenant="dune"` to focus on the DUNE tenant.
 - Narrow with `object_type` (`"dashboard"`, `"visualization"`, or `"all"`) and `search` (case-insensitive title substring).
 
-### 4. Custom Read-Only Queries
-Use `query_opensearch(index=..., query_json=...)` with `"size": 0` and aggregations for fast summaries. Queries are sanitized before execution (read-only, no inline scripts, `size <= 50`).
+### 4. "List OpenSearch anomaly detectors"
+Call `list_anomaly_detectors(limit=100)` to list configured OpenSearch Anomaly Detection detectors (IDs, names, descriptions, target indices, and time fields).
+
+### 5. Custom Read-Only Queries
+Use `query_opensearch(index=..., query_json=...)` with `"size": 0` and aggregations for fast summaries (`query_json` is a JSON string). Queries are sanitized before execution (read-only, no inline scripts, `size <= 50`).
 
 ## Notes
 - Keep `detailed=false` on `summarize_indices` unless per-day indices are specifically requested.
