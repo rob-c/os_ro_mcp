@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""
+Zero-dependency secret & .env commit guard for os-ro-mcp.
+
+Prevents `.env` files (and hardcoded credentials/tokens) from ever being
+committed or pushed to GitHub — even if someone runs `git add -f .env`.
+
+Enable locally (one-time per clone):
+    git config core.hooksPath .githooks
+
+Run manually across all tracked files (used by GitHub Actions CI):
+    python3 .githooks/pre-commit --check-repo
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ALLOWED_ENV_FILES = {".env.example"}
+
+# Placeholder values allowed in docs, templates, and unit tests.
+SAFE_PLACEHOLDERS = {
+    "",
+    "your_password",
+    "your_readonly_user",
+    "your-password",
+    "changeme",
+    "password",
+    "p",
+    "...",
+}
+
+SECRET_LINE_PATTERNS = [
+    ("Private key header", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
+    ("OpenAI API key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b")),
+    ("GitHub personal access token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b")),
+    ("GitHub fine-grained token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
+    ("Hardcoded Basic Auth header", re.compile(r"Authorization[\"']?\s*[:=]\s*[\"']?Basic\s+[A-Za-z0-9+/=]{12,}")),
+]
+
+OS_PASS_RE = re.compile(r"""\bOS_PASS\s*=\s*(?:'([^']*)'|"([^"]*)"|([^\s#]+))""")
+
+
+def is_forbidden_env_path(path_str):
+    """Return True if path looks like a real .env file or swap/backup of one."""
+    name = Path(path_str).name
+    if name in ALLOWED_ENV_FILES:
+        return False
+    lower = name.lower()
+    if lower == ".env" or lower.startswith(".env.") or lower.startswith(".env~"):
+        return True
+    if lower.endswith(".env") or ".env." in lower:
+        return True
+    if lower.startswith("#.env") and lower.endswith("#"):
+        return True
+    return False
+
+
+def scan_lines(path_str, lines):
+    """Check lines of a file/diff for hardcoded secrets or real OS_PASS values."""
+    errors = []
+    for lineno, line in lines:
+        for label, pattern in SECRET_LINE_PATTERNS:
+            if pattern.search(line):
+                errors.append(f"{path_str}:{lineno}: looks like a hardcoded {label}")
+
+        match = OS_PASS_RE.search(line)
+        if match:
+            val = next((g for g in match.groups() if g is not None), "").strip()
+            if val.lower() not in SAFE_PLACEHOLDERS and not (val.startswith("<") and val.endswith(">")):
+                errors.append(
+                    f"{path_str}:{lineno}: non-placeholder OS_PASS assignment detected"
+                )
+    return errors
+
+
+def check_staged():
+    """Inspect staged files and added diff lines (pre-commit hook mode)."""
+    staged = subprocess.check_output(
+        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+        text=True,
+    ).splitlines()
+
+    errors = []
+    for rel_path in staged:
+        if is_forbidden_env_path(rel_path):
+            errors.append(
+                f"{rel_path}: forbidden .env/secret file staged! "
+                "Unstage with `git reset HEAD " + rel_path + "`."
+            )
+            continue
+
+        # Read staged blob content from git index (so even partial staging is checked).
+        try:
+            blob = subprocess.check_output(["git", "show", f":{rel_path}"])
+        except subprocess.CalledProcessError:
+            continue
+        if b"\x00" in blob[:4096]:
+            continue  # skip binary files
+        text = blob.decode("utf-8", errors="replace")
+        errors.extend(scan_lines(rel_path, enumerate(text.splitlines(), start=1)))
+
+    return errors
+
+
+def check_repo():
+    """Inspect all git-tracked files (or all non-ignored files if not a git repo)."""
+    root = Path(__file__).resolve().parent.parent
+    errors = []
+
+    if (root / ".git").exists():
+        files = subprocess.check_output(["git", "ls-files"], cwd=root, text=True).splitlines()
+    else:
+        # Fallback when run outside a git repo: check all files except ignored .env / caches.
+        files = []
+        for p in sorted(root.rglob("*")):
+            if p.is_dir() or "__pycache__" in p.parts:
+                continue
+            rel = p.relative_to(root).as_posix()
+            if p.name in {".env", ".env.swp"}:
+                continue
+            files.append(rel)
+
+    for rel_path in files:
+        if is_forbidden_env_path(rel_path):
+            errors.append(f"{rel_path}: forbidden .env/secret file is tracked in repository!")
+            continue
+        full_path = root / rel_path
+        if not full_path.is_file():
+            continue
+        data = full_path.read_bytes()
+        if b"\x00" in data[:4096]:
+            continue
+        text = data.decode("utf-8", errors="replace")
+        errors.extend(scan_lines(rel_path, enumerate(text.splitlines(), start=1)))
+
+    return errors
+
+
+def main():
+    mode = "--check-repo" if "--check-repo" in sys.argv else "staged"
+    errors = check_repo() if mode == "--check-repo" else check_staged()
+
+    if errors:
+        print("ERROR: Secret / .env guard blocked this operation:", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        print(
+            "\nKeep real credentials strictly in your local, git-ignored `.env` file.",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

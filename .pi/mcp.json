@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "opensearch-ro": {
+      "command": "python3",
+      "args": ["server.py"]
+    }
+  }
+}

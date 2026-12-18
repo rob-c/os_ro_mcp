@@ -1,0 +1,23 @@
+name: CI & Secret Guard
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check no .env files or hardcoded credentials are tracked
+        run: python3 .githooks/pre-commit --check-repo
+
+      - name: Run offline unit and MCP stdio protocol tests
+        run: python3 test_mcp.py
