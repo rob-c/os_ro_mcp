@@ -801,16 +801,16 @@ Try these 3 short exercises (~10 minutes total) to solidify how production MCP s
 
 See the [`examples/`](examples/) directory for three standalone walkthroughs (all work with either `uv` or `.venv/bin/python`):
 
-1. **From normal Python** ([`examples/01_call_from_python.py`](examples/01_call_from_python.py)) — spawns `server.py` with `subprocess.Popen`, completes the JSON-RPC handshake (`initialize` → `notifications/initialized` → `tools/list` → `tools/call`), and prints summaries:
+1. **From normal Python** ([`examples/01_call_from_python.py`](examples/01_call_from_python.py), using [`examples/_mcp_stdio.py`](examples/_mcp_stdio.py)) — connects to `server.py` over stdio (`initialize` → `notifications/initialized` → `tools/list` → `tools/call`) and prints index, dashboard, and 24h ingestion summaries:
    ```bash
    uv run python examples/01_call_from_python.py
    # or: .venv/bin/python examples/01_call_from_python.py
    ```
-2. **From the command line** ([`examples/02_call_from_cli.sh`](examples/02_call_from_cli.sh)) — auto-detects `.venv/bin/python` and pipes raw newline-delimited JSON-RPC 2.0 directly into `server.py` on stdin:
+2. **From the command line** ([`examples/02_call_from_cli.sh`](examples/02_call_from_cli.sh)) — auto-detects `.venv/bin/python` and pipes raw newline-delimited JSON-RPC 2.0 frames through `examples/_mcp_stdio.py` into `server.py` (cleanly waiting for replies with no `sleep` hacks):
    ```bash
    bash examples/02_call_from_cli.sh
    ```
-3. **Triggered by an LLM agent** ([`examples/03_call_from_llm_agent.py`](examples/03_call_from_llm_agent.py)) — shows the exact 4-step tool-calling loop that agents like Pi/Claude/Codex run under the hood:
+3. **Triggered by an LLM agent** ([`examples/03_call_from_llm_agent.py`](examples/03_call_from_llm_agent.py), using [`examples/_llm_backends.py`](examples/_llm_backends.py)) — shows the exact ~35-line tool-calling loop that agents like Pi/Claude/Codex run under the hood:
    ```bash
    # Demo mode (no LLM API key needed — simulates the LLM while making REAL MCP calls):
    uv run python examples/03_call_from_llm_agent.py --demo
@@ -832,6 +832,8 @@ os_ro_mcp/
 ├── opensearch_client.py                    # opensearch-py client + pydantic-settings + orjson + sanitizers
 ├── test_mcp.py                             # pytest unit/stdio suite + optional --live cluster checks
 ├── examples/
+│   ├── _mcp_stdio.py                       # Shared stdio JSON-RPC helper for the Python examples
+│   ├── _llm_backends.py                    # OpenAI-compatible HTTP + offline --demo LLM adapters
 │   ├── 01_call_from_python.py              # (i)   Call the MCP server from normal Python
 │   ├── 02_call_from_cli.sh                 # (ii)  Call the MCP server from the command line
 │   └── 03_call_from_llm_agent.py           # (iii) Trigger MCP tools from an LLM agent loop
