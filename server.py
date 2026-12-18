@@ -208,7 +208,7 @@ def send_message(message):
     sys.stdout.flush()
 
 
-def handle_request(client, req):
+def handle_request(get_client, req):
     """Process one JSON-RPC 2.0 request and return a response dict (or None for notifications)."""
     req_id = req.get("id")
     method = req.get("method", "")
@@ -246,7 +246,7 @@ def handle_request(client, req):
         tool_name = params.get("name", "")
         tool_args = params.get("arguments") or {}
         try:
-            result = dispatch_tool(client, tool_name, tool_args)
+            result = dispatch_tool(get_client(), tool_name, tool_args)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -274,7 +274,15 @@ def handle_request(client, req):
 
 def main():
     """Main stdio loop: read one JSON-RPC message per line until EOF."""
-    client = OpenSearchClient()
+    # Defer OpenSearchClient creation until the first tools/call so initialize/tools/list
+    # succeed even before .env is configured (and missing creds return a clean tool error).
+    client_box = [None]
+
+    def get_client():
+        if client_box[0] is None:
+            client_box[0] = OpenSearchClient()
+        return client_box[0]
+
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
@@ -289,7 +297,7 @@ def main():
             })
             continue
 
-        response = handle_request(client, request)
+        response = handle_request(get_client, request)
         if response is not None:
             send_message(response)
 

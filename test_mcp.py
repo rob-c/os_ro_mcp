@@ -11,6 +11,7 @@ Usage:
 
 import io
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -136,9 +137,12 @@ class TestRetryLogic(unittest.TestCase):
         self.assertEqual(calls["n"], 3)
 
 
-def run_mcp_session(messages):
+def run_mcp_session(messages, env_overrides=None):
     """Spawn server.py over stdio, send JSON-RPC messages, and return parsed responses."""
     payload = "\n".join(json.dumps(m) for m in messages) + "\n"
+    env = dict(os.environ)
+    if env_overrides:
+        env.update(env_overrides)
     proc = subprocess.run(
         [sys.executable, str(SERVER_PATH)],
         input=payload,
@@ -146,8 +150,17 @@ def run_mcp_session(messages):
         capture_output=True,
         timeout=60,
         check=True,
+        env=env,
     )
     return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+
+
+# Dummy credentials for offline stdio tests (used in CI where no .env exists).
+OFFLINE_TEST_ENV = {
+    "OS_CLUSTER": "https://example.invalid",
+    "OS_USER": "your_readonly_user",
+    "OS_PASS": "your_password",
+}
 
 
 class TestStdioMCP(unittest.TestCase):
@@ -160,7 +173,7 @@ class TestStdioMCP(unittest.TestCase):
                 "name": "query_opensearch",
                 "arguments": {"index": "dune_services", "query_json": {"script_fields": {"x": {}}}},
             }},
-        ])
+        ], env_overrides=OFFLINE_TEST_ENV)
         self.assertEqual(len(responses), 3)  # notification receives no response
         init_result = responses[0]["result"]
         self.assertEqual(init_result["serverInfo"]["name"], "os-ro-mcp")
@@ -203,7 +216,7 @@ class TestStdioMCP(unittest.TestCase):
                     "query_json": '{"delete_by_query": {"match_all": {}}}',
                 },
             }},
-        ])
+        ], env_overrides=OFFLINE_TEST_ENV)
         self.assertEqual(responses[0]["result"]["protocolVersion"], "2025-03-26")
         self.assertTrue(responses[1]["result"]["isError"])
         self.assertIn("Blocked query key", responses[1]["result"]["content"][0]["text"])
