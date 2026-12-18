@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">os-ro-mcp Octopus Emblem</title>
+  <desc id="desc">Bespectacled teal-and-amber vector octopus holding a read-only padlock magnifying glass over glowing data crystals, stylized dune waves, and a stdio prompt.</desc>
+
+  <defs>
+    <!-- Octopus body & tentacle gradients -->
+    <radialGradient id="bodyGrad" cx="38%" cy="26%" r="72%">
+      <stop offset="0%" stop-color="#86F7F0"/>
+      <stop offset="44%" stop-color="#22C3D8"/>
+      <stop offset="84%" stop-color="#1384A4"/>
+      <stop offset="100%" stop-color="#0D5E7B"/>
+    </radialGradient>
+
+    <linearGradient id="tentacleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3BD9DE"/>
+      <stop offset="58%" stop-color="#1692B2"/>
+      <stop offset="100%" stop-color="#0D5B77"/>
+    </linearGradient>
+
+    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="45%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#C25E0A"/>
+    </linearGradient>
+
+    <linearGradient id="frameGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+
+    <!-- Magnifying glass & shield gradients -->
+    <linearGradient id="rimGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#7DF4EE"/>
+      <stop offset="45%" stop-color="#22B8CF"/>
+      <stop offset="100%" stop-color="#1E4E79"/>
+    </linearGradient>
+
+    <radialGradient id="lensGrad" cx="34%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#1E3A5F" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#0B192E" stop-opacity="0.9"/>
+    </radialGradient>
+
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="100%" stop-color="#0A1628"/>
+    </linearGradient>
+
+    <!-- Crystal & wave gradients -->
+    <linearGradient id="crystalLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E0F7FF"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <linearGradient id="crystalRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="50%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+
+    <linearGradient id="waveDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#185C7D"/>
+      <stop offset="100%" stop-color="#0C2944"/>
+    </linearGradient>
+
+    <linearGradient id="waveLight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="58%" stop-color="#1C8EB3"/>
+      <stop offset="100%" stop-color="#125575"/>
+    </linearGradient>
+
+    <linearGradient id="duneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+
+    <radialGradient id="crystalGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.36"/>
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Layer 1: Flowing Wave & Golden Dune Crest -->
+  <g id="wave-base" stroke="#0B172A" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Soft golden sand-dune swell cradling the crystal cluster -->
+    <path d="M 244 398
+             C 286 368, 344 358, 398 370
+             C 424 376, 444 388, 450 398
+             C 422 414, 366 424, 294 420 Z"
+          fill="url(#duneGrad)"/>
+    <!-- Sweeping ocean wave base (curls up smoothly on the left, tapers cleanly on the right) -->
+    <path d="M 86 410
+             C 118 380, 174 374, 232 390
+             C 292 406, 362 414, 434 394
+             C 402 436, 332 460, 246 458
+             C 172 456, 114 438, 86 410 Z"
+          fill="url(#waveDark)"/>
+    <!-- Inner bright turquoise crest ribbon -->
+    <path d="M 118 422
+             C 162 398, 224 402, 278 420
+             C 328 436, 376 432, 412 412
+             C 374 446, 304 456, 230 448
+             C 176 442, 138 434, 118 422 Z"
+          fill="url(#waveLight)"/>
+    <!-- Subtle foam specular curve -->
+    <path d="M 262 388 C 296 378, 336 376, 372 383" fill="none" stroke="#BAE6FD" stroke-width="3.8" opacity="0.8"/>
+  </g>
+
+  <!-- Layer 2: Magnifying Glass (positioned so the octopus's front right tentacle grips over the handle) -->
+  <g id="magnifying-glass" stroke="#0B172A" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Angled handle -->
+    <path d="M 326 226 L 282 300 C 278 307, 285 315, 293 311 L 302 305 L 341 236 Z"
+          fill="#264766" stroke-width="5.5"/>
+    <path d="M 332 232 L 296 297" fill="none" stroke="#67E8F9" stroke-width="3" opacity="0.65"/>
+
+    <!-- Amber collar connecting handle to rim -->
+    <path d="M 317 229 L 338 241 L 344 230 L 323 218 Z" fill="#F59E0B" stroke-width="4.5"/>
+
+    <!-- Outer metallic rim & translucent lens -->
+    <circle cx="358" cy="176" r="58" fill="url(#rimGrad)" stroke-width="6"/>
+    <circle cx="358" cy="176" r="47" fill="url(#lensGrad)" stroke-width="4.5"/>
+    <!-- Lens specular glare -->
+    <path d="M 328 158 A 34 34 0 0 1 364 140" fill="none" stroke="#E0F7FF" stroke-width="5" opacity="0.78"/>
+    <circle cx="324" cy="172" r="3.5" fill="#E0F7FF" stroke="none" opacity="0.82"/>
+    <path d="M 336 206 A 36 36 0 0 0 382 204" fill="none" stroke="#38BDF8" stroke-width="3" opacity="0.5"/>
+  </g>
+
+  <!-- Layer 3: Back Tentacles (left side curls behind head/body) -->
+  <g id="tentacles-back" stroke="#0B172A" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Upper-left curling tentacle -->
+    <path d="M 148 286 C 106 282, 68 262, 58 234 C 50 210, 64 192, 84 198 C 96 202, 96 219, 84 222 C 76 224, 72 217, 76 212"
+          fill="none" stroke="#0B172A" stroke-width="26"/>
+    <path d="M 148 286 C 106 282, 68 262, 58 234 C 50 210, 64 192, 84 198 C 96 202, 96 219, 84 222 C 76 224, 72 217, 76 212"
+          fill="none" stroke="url(#tentacleGrad)" stroke-width="15"/>
+    <path d="M 124 291 C 90 287, 62 268, 56 242" fill="none" stroke="#F59E0B" stroke-width="4.8"/>
+
+    <!-- Mid-left wide curling tentacle -->
+    <path d="M 154 306 C 110 330, 62 330, 46 304 C 34 284, 46 262, 64 266 C 76 269, 78 284, 68 290"
+          fill="none" stroke="#0B172A" stroke-width="28"/>
+    <path d="M 154 306 C 110 330, 62 330, 46 304 C 34 284, 46 262, 64 266 C 76 269, 78 284, 68 290"
+          fill="none" stroke="url(#tentacleGrad)" stroke-width="16"/>
+    <g fill="#FBBF24" stroke="#0B172A" stroke-width="3">
+      <circle cx="116" cy="330" r="5.5"/>
+      <circle cx="95" cy="334" r="5"/>
+      <circle cx="75" cy="330" r="4.5"/>
+      <circle cx="58" cy="321" r="4"/>
+    </g>
+
+    <!-- Lower-left curling tentacle -->
+    <path d="M 162 316 C 122 356, 78 392, 62 370 C 52 356, 66 340, 80 348"
+          fill="none" stroke="#0B172A" stroke-width="25"/>
+    <path d="M 162 316 C 122 356, 78 392, 62 370 C 52 356, 66 340, 80 348"
+          fill="none" stroke="url(#tentacleGrad)" stroke-width="14"/>
+    <g fill="#FBBF24" stroke="#0B172A" stroke-width="3">
+      <circle cx="122" cy="366" r="4.8"/>
+      <circle cx="104" cy="380" r="4.4"/>
+      <circle cx="86" cy="388" r="3.8"/>
+    </g>
+  </g>
+
+  <!-- Layer 4: Seamless Octopus Body + Front Tentacles (outline pass first, then merged fill pass!) -->
+  <g id="octopus-body-and-front-tentacles" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 4a. Dark ink outline pass for head + all three front tentacles -->
+    <path d="M 122 256
+             C 96 218, 96 144, 134 106
+             C 168 72, 224 84, 246 130
+             C 264 166, 266 226, 250 264
+             C 238 292, 212 314, 184 316
+             C 156 318, 134 282, 122 256 Z"
+          fill="#0B172A" stroke="#0B172A" stroke-width="13"/>
+    <!-- Right gripping tentacle outline -->
+    <path d="M 226 286 C 252 304, 286 296, 304 272"
+          fill="none" stroke="#0B172A" stroke-width="27"/>
+    <!-- Front-left sweeping tentacle outline -->
+    <path d="M 166 296 C 148 348, 128 398, 146 430 C 158 450, 184 446, 186 426 C 188 412, 174 406, 168 416"
+          fill="none" stroke="#0B172A" stroke-width="27"/>
+    <!-- Front-right sweeping tentacle outline -->
+    <path d="M 212 296 C 218 348, 248 390, 290 396 C 316 399, 330 384, 322 370"
+          fill="none" stroke="#0B172A" stroke-width="27"/>
+
+    <!-- 4b. Colored fill pass (flows seamlessly from mantle into every front tentacle with zero seam!) -->
+    <path d="M 226 286 C 252 304, 286 296, 304 272"
+          fill="none" stroke="url(#tentacleGrad)" stroke-width="15"/>
+    <path d="M 166 296 C 148 348, 128 398, 146 430 C 158 450, 184 446, 186 426 C 188 412, 174 406, 168 416"
+          fill="none" stroke="url(#tentacleGrad)" stroke-width="15.5"/>
+    <path d="M 212 296 C 218 348, 248 390, 290 396 C 316 399, 330 384, 322 370"
+          fill="none" stroke="url(#tentacleGrad)" stroke-width="15.5"/>
+    <!-- Main mantle fill seamlessly covering the tentacle root junctions -->
+    <path d="M 122 256
+             C 96 218, 96 144, 134 106
+             C 168 72, 224 84, 246 130
+             C 264 166, 266 226, 250 264
+             C 238 292, 212 314, 184 316
+             C 156 318, 134 282, 122 256 Z"
+          fill="url(#bodyGrad)" stroke="none"/>
+
+    <!-- Curled tentacle grip wrapping around the magnifying glass handle -->
+    <path d="M 294 260 C 314 252, 326 266, 314 282 C 304 294, 288 288, 292 274"
+          fill="url(#tentacleGrad)" stroke="#0B172A" stroke-width="5.5"/>
+    <path d="M 296 274 C 312 272, 318 286, 304 294"
+          fill="url(#tentacleGrad)" stroke="#0B172A" stroke-width="5"/>
+
+    <!-- Suction cups hugging the outer edge of the two front tentacles -->
+    <g fill="#FBBF24" stroke="#0B172A" stroke-width="3">
+      <circle cx="136" cy="364" r="4.8"/>
+      <circle cx="129" cy="388" r="4.8"/>
+      <circle cx="129" cy="412" r="4.4"/>
+      <circle cx="139" cy="432" r="4"/>
+      <circle cx="212" cy="350" r="4.8"/>
+      <circle cx="226" cy="371" r="4.8"/>
+      <circle cx="246" cy="388" r="4.4"/>
+      <circle cx="269" cy="398" r="4"/>
+    </g>
+
+    <!-- Soft top-left crown highlight -->
+    <path d="M 134 126 C 148 102, 178 92, 206 102" fill="none" stroke="#CCFBF1" stroke-width="5" opacity="0.65"/>
+
+    <!-- Warm amber head spots -->
+    <ellipse cx="144" cy="144" rx="13" ry="19" transform="rotate(-18 144 144)" fill="url(#amberGrad)"/>
+    <circle cx="170" cy="118" r="6.5" fill="#FBBF24"/>
+    <circle cx="122" cy="172" r="5" fill="#F59E0B"/>
+    <circle cx="222" cy="136" r="6" fill="#FDE047" opacity="0.9"/>
+
+    <!-- Expressive eyebrows & cheeky smile -->
+    <path d="M 150 176 Q 170 162 190 174" fill="none" stroke="#0B172A" stroke-width="5"/>
+    <path d="M 218 176 Q 236 165 250 176" fill="none" stroke="#0B172A" stroke-width="5"/>
+    <path d="M 192 270 Q 209 282 224 270" fill="none" stroke="#0B172A" stroke-width="5"/>
+  </g>
+
+  <!-- Layer 5: Eyes & Round Golden Spectacles -->
+  <g id="spectacles" stroke="#0B172A" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left temple arm -->
+    <path d="M 110 218 L 138 220" stroke="#0B172A" stroke-width="11"/>
+    <path d="M 110 218 L 138 220" stroke="url(#frameGrad)" stroke-width="5.5"/>
+
+    <!-- Left eye & frame -->
+    <circle cx="170" cy="224" r="32" fill="url(#frameGrad)" stroke-width="5.5"/>
+    <circle cx="170" cy="224" r="24" fill="#F8FAFC" stroke-width="4"/>
+    <circle cx="177" cy="225" r="12.5" fill="#0B172A" stroke="none"/>
+    <circle cx="173" cy="220" r="4.2" fill="#FFFFFF" stroke="none"/>
+    <circle cx="182" cy="230" r="2" fill="#7DD3FC" stroke="none"/>
+    <path d="M 155 212 Q 164 204 176 206" fill="none" stroke="#38BDF8" stroke-width="3" opacity="0.55"/>
+
+    <!-- Right eye & frame (slightly smaller for 3/4 perspective) -->
+    <circle cx="236" cy="226" r="29.5" fill="url(#frameGrad)" stroke-width="5.5"/>
+    <circle cx="236" cy="226" r="22" fill="#F8FAFC" stroke-width="4"/>
+    <circle cx="242" cy="227" r="11.5" fill="#0B172A" stroke="none"/>
+    <circle cx="238" cy="222" r="3.8" fill="#FFFFFF" stroke="none"/>
+    <circle cx="246" cy="231" r="1.8" fill="#7DD3FC" stroke="none"/>
+    <path d="M 222 215 Q 230 208 241 210" fill="none" stroke="#38BDF8" stroke-width="3" opacity="0.55"/>
+
+    <!-- Nose bridge -->
+    <path d="M 200 221 Q 204 214 208 221" fill="none" stroke="#0B172A" stroke-width="9"/>
+    <path d="M 200 221 Q 204 214 208 221" fill="none" stroke="#FBBF24" stroke-width="4.5"/>
+  </g>
+
+  <!-- Layer 6: Read-Only Padlock Shield Badge -->
+  <g id="padlock-shield" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 412 118
+             L 444 130
+             L 444 160
+             C 444 182, 428 198, 412 206
+             C 396 198, 380 182, 380 160
+             L 380 130 Z"
+          fill="url(#shieldGrad)" stroke="#0B172A" stroke-width="6"/>
+    <path d="M 412 123
+             L 439 133
+             L 439 160
+             C 439 179, 425 193, 412 200
+             C 399 193, 385 179, 385 160
+             L 385 133 Z"
+          fill="none" stroke="#38BDF8" stroke-width="3.2"/>
+
+    <!-- Padlock shackle & body -->
+    <path d="M 402 156 V 146 A 10 10 0 0 1 422 146 V 156"
+          fill="none" stroke="#FDE68A" stroke-width="4.8"/>
+    <rect x="396" y="155" width="32" height="25" rx="4.5"
+          fill="url(#amberGrad)" stroke="#0B172A" stroke-width="3.2"/>
+    <circle cx="412" cy="165" r="3.2" fill="#0B172A"/>
+    <path d="M 412 167 L 412 174" stroke="#0B172A" stroke-width="3"/>
+
+    <!-- Top-right sparkle -->
+    <path d="M 444 114 L 447 123 L 456 126 L 447 129 L 444 138 L 441 129 L 432 126 L 441 123 Z"
+          fill="#FEF08A" stroke="#0B172A" stroke-width="2"/>
+  </g>
+
+  <!-- Layer 7: Glowing Data Crystal Stack & Isometric Shards -->
+  <g id="data-crystals" stroke="#0B172A" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="386" cy="326" r="76" fill="url(#crystalGlow)" stroke="none"/>
+
+    <!-- Left stacked index/shard block -->
+    <polygon points="326,336 346,326 366,336 346,346" fill="#7DD3FC" stroke-width="3.5"/>
+    <polygon points="326,336 346,346 346,374 326,364" fill="#1E3A5F" stroke-width="3.5"/>
+    <polygon points="366,336 346,346 346,374 366,364" fill="#0E647F" stroke-width="3.5"/>
+    <path d="M 326 346 L 346 356 L 366 346" fill="none" stroke="#38BDF8" stroke-width="2.2"/>
+    <path d="M 326 355 L 346 365 L 366 355" fill="none" stroke="#38BDF8" stroke-width="2.2"/>
+
+    <!-- Center tall prismatic crystal spire -->
+    <polygon points="384,254 366,282 366,368 384,378" fill="url(#crystalLeft)" stroke-width="4"/>
+    <polygon points="384,254 402,282 402,368 384,378" fill="url(#crystalRight)" stroke-width="4"/>
+    <path d="M 384 256 L 384 374" fill="none" stroke="#FFFFFF" stroke-width="2.5" opacity="0.85"/>
+    <path d="M 368 282 L 384 292 L 400 282" fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity="0.7"/>
+
+    <!-- Right glowing isometric cube -->
+    <polygon points="402,334 422,324 442,334 422,344" fill="#FEF3C7" stroke-width="3.5"/>
+    <polygon points="402,334 422,344 422,372 402,362" fill="#F59E0B" stroke-width="3.5"/>
+    <polygon points="442,334 422,344 422,372 442,362" fill="#38BDF8" stroke-width="3.5"/>
+
+    <!-- Floating mini cube & sparkle -->
+    <polygon points="428,284 440,278 452,284 440,290" fill="#7DD3FC" stroke-width="3"/>
+    <polygon points="428,284 440,290 440,304 428,298" fill="#0E647F" stroke-width="3"/>
+    <polygon points="452,284 440,290 440,304 452,298" fill="#1E3A5F" stroke-width="3"/>
+    <path d="M 414 250 L 416.5 256.5 L 423 259 L 416.5 261.5 L 414 268 L 411.5 261.5 L 405 259 L 411.5 256.5 Z"
+          fill="#FDE047" stroke="none"/>
+  </g>
+
+  <!-- Layer 8: Stdio Prompt Chevron (>_) -->
+  <g id="stdio-prompt" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 218 416 L 234 425 L 218 434" stroke="#0B172A" stroke-width="9"/>
+    <path d="M 218 416 L 234 425 L 218 434" stroke="#E0F7FF" stroke-width="4.5"/>
+    <path d="M 241 436 L 258 436" stroke="#0B172A" stroke-width="9"/>
+    <path d="M 241 436 L 258 436" stroke="#7DD3FC" stroke-width="4.5"/>
+  </g>
+</svg>

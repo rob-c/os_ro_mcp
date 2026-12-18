@@ -406,7 +406,8 @@ os_ro_mcp/
 │   ├── 02_call_from_cli.sh                 # (ii)  Drive the MCP server over stdin/stdout from bash
 │   └── 03_call_from_llm_agent.py           # (iii) Minimal LLM tool-calling loop over stdio MCP
 ├── assets/
-│   └── logo.jpg                            # Project banner / logo
+│   ├── logo.jpg                            # GitHub banner logo
+│   └── octopus.svg                         # Standalone reusable vector octopus emblem (transparent)
 ├── .pi/mcp.json                            # Project-level Pi MCP config
 ├── .agents/skills/opensearch-dune/SKILL.md # Agent skill for DUNE summaries & time-range queries
 ├── .env.example                            # Credential template
